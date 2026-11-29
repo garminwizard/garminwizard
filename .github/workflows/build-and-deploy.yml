@@ -1,16 +1,21 @@
 name: Build and Deploy
 
 on:
-  workflow_dispatch:
+  workflow_call:
     
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
 
     steps:
     # Step 1: Checkout the code
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        repository: garminwizard/garminwizard
+        ref: main
 
     # Step 2: Setup .NET
     - name: Setup .NET Core
@@ -73,11 +78,25 @@ jobs:
       working-directory: homepage
       run: npm run build
 
-    # Step 8: Deploy to GitHub Pages
-    - name: Deploy
-      uses: peaceiris/actions-gh-pages@v4
+    - name: Upload Pages artifact
+      uses: actions/upload-pages-artifact@v4
       with:
-        personal_token: ${{ secrets.PERSONAL_TOKEN }}
-        external_repository: garminwizard/garminwizard.github.io  # The GitHub Pages repository    
-        publish_branch: main  # Push to the main branch of garminwizard.github.io
-        publish_dir: homepage/build  # path to your Docusaurus build directory
+        path: homepage/build
+
+  deploy:
+    needs: build-and-deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
